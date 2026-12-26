@@ -1134,7 +1134,11 @@ html[data-skin="neon"] :is(.fsec,.box-item,.sum-i,.vm-it,.roster-slot-card){back
 html[data-skin="neon"] .fsec-h{background:linear-gradient(90deg,rgba(30,110,255,.30),rgba(30,110,255,.03));}
 html[data-skin="neon"] .season-inline{background:rgba(4,12,28,.82);border:1px solid rgba(var(--nz),.3);border-radius:10px;padding-left:10px;}
 #vm-all{display:block;width:100%;margin-top:10px;font:inherit;font-size:13px;font-weight:700;padding:10px 6px;border-radius:10px;border:1.5px solid var(--master);background:transparent;color:var(--text);cursor:pointer;} #vm-all[hidden],#vm-foot #vm-drop[hidden]{display:none;} .vm-ng{color:var(--loss);font-weight:700;}
-.toast{width:max-content;box-sizing:border-box;} #season-row{margin:0 0 12px;} .list-h{font-size:14px;font-weight:800;margin:4px 2px 8px;} .list-h:empty{display:none;}
+.toast{width:max-content;box-sizing:border-box;} .list-h{font-size:14px;font-weight:800;margin:4px 2px 8px;} .list-h:empty{display:none;}
+.ch-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;} .ch-h h2{margin:0 !important;white-space:nowrap;} .ch-h select{flex:0 1 auto;width:auto;min-width:92px;max-width:150px;padding-top:7px;padding-bottom:7px;font-size:13px;}
+.sum-i .v{white-space:nowrap;}
+.box-top{display:flex;gap:12px;align-items:flex-start;} .box-tx{flex:1;min-width:0;} .box-ph{flex:0 0 84px;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;} .box-ph img{width:100%;height:100%;object-fit:cover;display:block;}
+.box-ph i{width:42px;height:42px;border-radius:50%;opacity:.5;border:2px solid #cfe0f5;background:radial-gradient(circle,#cfe0f5 0 5px,#0b1626 5px 8px,transparent 8px),linear-gradient(#ff3b50 0 46%,#0b1626 46% 54%,#cfe0f5 54%);}
 </style>
 </head>
 <body>
@@ -1457,12 +1461,8 @@ html[data-skin="neon"] .season-inline{background:rgba(4,12,28,.82);border:1px so
   </div>
 
   <div id="tab-stats" style="display:none;">
-  <div class="field season-inline" id="season-row">
-    <label for="view-season-select">シーズン</label>
-    <select id="view-season-select"></select>
-  </div>
   <div class="chart-card">
-    <h2>レーティング推移</h2>
+    <div class="ch-h"><h2>レーティング推移</h2><select id="view-season-select" aria-label="シーズン"></select></div>
     <div id="chart-wrap"></div>
     <div class="sumbar-h">戦績サマリー</div>
     <div class="sumbar" id="hud"></div>
@@ -1475,7 +1475,6 @@ html[data-skin="neon"] .season-inline{background:rgba(4,12,28,.82);border:1px so
 
 
 
-    <div class="hud" id="stats-hud"></div>
 
     <div class="card">
       <h2>絞り込み</h2>
@@ -2741,6 +2740,23 @@ async function hydrateMedia(root){
     host.prepend(el);
   }
 }
+/* マイボックスの写真：録画の写真 → 付けた画像の1枚目 → ボールの印 */
+const _phUrl=new Map();
+async function phFind(e){
+  for(const id of [e.photo,...(e.media||[])]){
+    if(!id) continue; if(_phUrl.has(id)) return _phUrl.get(id);
+    const rec=await mediaGet(id); if(rec&&rec.blob&&(rec.type||'').startsWith('image/')){ const u=URL.createObjectURL(rec.blob); _phUrl.set(id,u); return u; }
+  }
+  return '';
+}
+function phDrop(id){ if(!id) return; const u=_phUrl.get(id); if(u){ URL.revokeObjectURL(u); _phUrl.delete(id); } return mediaDelete(id); }
+async function hydratePhotos(root){
+  for(const h of root.querySelectorAll('[data-ph]')){
+    if(!h.isConnected) return; const e=boxList.find(b=>b.id===h.dataset.ph); if(!e||(!e.photo&&!(e.media||[]).length)) continue;
+    const u=await phFind(e); if(u) h.innerHTML=`<img src="${u}" alt="">`;
+    if(u&&!(e.photo&&_phUrl.get(e.photo)===u)){ const m=e.media.find(x=>_phUrl.get(x)===u), t=h.closest('.box-item').querySelector(`.media-thumb[data-mid="${m}"]`); if(t){ t.style.display='none'; if(e.media.length===1) t.parentElement.style.display='none'; h.style.cursor='pointer'; h.onclick=()=>t.click(); } }
+  }
+}
 /* 拡大表示 */
 let _mvItems=[],_mvIdx=0,_mvUrl=null;
 async function openViewer(ids,start){
@@ -3011,7 +3027,7 @@ document.getElementById('bx-save').addEventListener('click',async()=>{
   if(bxCat==='sel') ent.cat='sel';
   if(bxEditingId){
     const old=boxList.find(x=>x.id===bxEditingId);
-    if(old){ (old.media||[]).filter(m=>!ent.media.includes(m)).forEach(mediaDelete); ent.created=old.created||ent.created; }
+    if(old){ (old.media||[]).filter(m=>!ent.media.includes(m)).forEach(mediaDelete); ent.created=old.created||ent.created; if(old.photo) ent.photo=old.photo; }
     boxList=boxList.map(x=>x.id===bxEditingId?ent:x);
   }else boxList.push(ent);
   await saveBox();
@@ -3118,13 +3134,13 @@ function renderBox(){
   wrap.innerHTML=list.map(e=>{
     const u=st[e.id]; const moves=[e.fastMove,e.charge1,e.charge2].filter(Boolean).join(' / ');
     return `<div class="box-item" data-bid="${e.id}">
-      <div class="box-name">${e.shadow?'<span class="shadow-tag">S</span>':''}${esc(e.name)}</div>
-      <div class="box-meta">${e.cp?`CP${esc(String(e.cp))}　`:''}${Array.isArray(e.iv)?`個体値 ${e.iv.join('/')}`:'個体値 未登録'}${moves?`<br>${esc(moves)}`:''}${e.note?`<br>${esc(e.note)}`:''}${sel?'':`<br>${u?`使用${u.n}回・勝率${Math.round(u.w/u.n*100)}%`:'使用実績なし'}`}</div>${sel&&Array.isArray(e.iv)?vmRankHtml(e.name,e.iv,e.cp):''}
+      <div class="box-top"><div class="box-ph" data-ph="${e.id}"><i></i></div><div class="box-tx"><div class="box-name">${e.shadow?'<span class="shadow-tag">S</span>':''}${esc(e.name)}</div>
+      <div class="box-meta">${e.cp?`CP${esc(String(e.cp))}　`:''}${Array.isArray(e.iv)?`個体値 ${e.iv.join('/')}`:'個体値 未登録'}${moves?`<br>${esc(moves)}`:''}${e.note?`<br>${esc(e.note)}`:''}${sel?'':`<br>${u?`使用${u.n}回・勝率${Math.round(u.w/u.n*100)}%`:'使用実績なし'}`}</div></div></div>${sel&&Array.isArray(e.iv)?vmRankHtml(e.name,e.iv,e.cp):''}
       ${(e.media&&e.media.length)?`<div class="media-grid">${e.media.map(id=>`<div class="media-thumb" data-mid="${id}"></div>`).join('')}</div>`:''}
       <div class="box-actions">${sel?`<button class="delete vm-mv" data-bx-move="${e.id}">対戦用へ移す</button>`:''}<button class="delete" data-bx-edit="${e.id}" style="color:var(--master);">編集</button><button class="delete" data-bx-del="${e.id}">削除</button></div>
     </div>`;
   }).join('');
-  hydrateMedia(wrap);
+  hydrateMedia(wrap); hydratePhotos(wrap);
 }
 document.getElementById('bx-search').addEventListener('input',renderBox);
 document.getElementById('bx-sort').addEventListener('change',renderBox);
@@ -3150,7 +3166,7 @@ document.getElementById('bx-list').addEventListener('click',async e=>{
   const dl=e.target.closest('[data-bx-del]');
   if(dl&&confirm('このポケモンを削除しますか？（保存したスクショ・動画も消えます。過去の対戦記録は残ります）')){
     const x=boxList.find(b=>b.id===dl.dataset.bxDel);
-    if(x) (x.media||[]).forEach(mediaDelete);
+    if(x){ (x.media||[]).forEach(mediaDelete); phDrop(x.photo); }
     boxList=boxList.filter(b=>b.id!==dl.dataset.bxDel);
     await saveBox(); renderBox(); renderBoxQuickChips();
   }
@@ -3495,7 +3511,7 @@ function vmSample(src,W,H){
 const vmDiff=(a,b)=>{ if(a.length!==b.length) return 99; let n=0; for(let i=0;i<a.length;i++) if(Math.abs(a[i]-b[i])>22) n++; return n; };
 async function vmGrab(src,W,H,bot){
   const y=Math.min(.95,bot+.03);
-  return {cpB:await vmBlob(src,W*.28,H*.045,W*.42,H*.055,760,'image/png'),hpB:await vmBlob(src,W*.33,H*.461,W*.34,H*.021,900,'image/png'),txB:await vmBlob(src,W*.12,H*.39,W*.7,H*.095,1100),syB:await vmBlob(src,W*.04,H*y,W*.92,H*(.985-y),1100),th:await vmBlob(src,0,H*.05,W,H*.44,260)};
+  return {cpB:await vmBlob(src,W*.28,H*.045,W*.42,H*.055,760,'image/png'),hpB:await vmBlob(src,W*.33,H*.461,W*.34,H*.021,900,'image/png'),txB:await vmBlob(src,W*.12,H*.39,W*.7,H*.095,1100),syB:await vmBlob(src,W*.04,H*y,W*.92,H*(.985-y),1100),th:await vmBlob(src,0,H*.05,W,H*.44,260),ph:await vmBlob(src,W*.16,Math.max(0,H*.247-W*.34),W*.68,W*.68,252)};
 }
 let _vmStop=false;
 /* 動画を送りながら、個体値が落ち着いたコマを1匹につき1枚とる */
@@ -3550,7 +3566,7 @@ async function vmRead(g){
       cp=near[0][1]; const q=vmSolve(g.iv,[cp],Object.assign({},p,{hp:r.hp})); sure=q.sure&&near[0][0]<=.34&&(!near[1]||near[1][0]-near[0][0]>=.24);   // 1文字違い程度で、次の候補と離れているときだけ確定
     }
   }
-  return {iv:g.iv,hp:r.hp,cp,cands:r.list.map(x=>x.n),name:r.list.length&&(sure||r.list[0].score>=2.4)?r.list[0].n:'',sure:sure&&g.err<.34,th:g.shot.th};
+  return {iv:g.iv,hp:r.hp,cp,cands:r.list.map(x=>x.n),name:r.list.length&&(sure||r.list[0].score>=2.4)?r.list[0].n:'',sure:sure&&g.err<.34,th:g.shot.th,ph:g.shot.ph};
 }
 
 /* --- 画面 --- */
@@ -3621,22 +3637,25 @@ function vmRender(){
   vmEl('vm-all').hidden=!all.length||vmBusy; vmEl('vm-all').textContent=allOn?'全部の選択を外す':`全部選ぶ（${all.length}匹）`;
 }
 async function vmSave(){
-  const all=vmItems.filter(x=>x.keep); if(!all.length||vmBusy) return;
+  const all=vmItems.filter(x=>x.keep); if(!all.length||vmBusy||vmSave.on) return;
   /* 確認が必要なものだけ残し、ほかは先に保存する */
   const why=x=>!x.name||!metaBase(x.name)?'ポケモン名を確認してください':vmDup(x)&&!x.dup?'登録済みです。「更新」か「別の個体として追加」を選んでください':'';
   const jobs=[], left=[]; all.forEach(x=>{ x.ng=why(x); if(x.ng) left.push(x); else jobs.push([x,vmDup(x)]); });
   const show=()=>{ vmRender(); const el=left.length&&vmEl('vm-list').querySelector(`[data-i="${vmItems.indexOf(left[0])}"]`); if(el) el.scrollIntoView({block:'center'}); };
   if(!jobs.length){ show(); vmMsg(`${left.length}匹は確認が必要です`); toast(`まだ保存していません。${left.length}匹は確認が必要です：${left[0].ng}`,'err'); return; }
-  let a=0,u=0; const now=Date.now(), back=JSON.stringify(boxList);
+  let a=0,u=0; const now=Date.now(), back=JSON.stringify(boxList), old=[]; vmSave.on=true;
+  try{
+  const pid=[]; for(const [x] of jobs){ let id=''; if(x.ph) try{ id=await mediaPut(x.ph); }catch(e){ console.error(e); } pid.push(id); }   // 写真が保存できなくても、個体の登録は続ける
   jobs.forEach(([x,d],i)=>{
-    if(d&&x.dup==='up'){ d.name=x.name; d.cp=String(x.cp||d.cp||''); if(vmCat==='sel') d.cat='sel'; else delete d.cat; u++; }
-    else{ const e={id:'b_'+now+'_v'+i,name:x.name,shadow:x.shadow,iv:[...x.iv],cp:String(x.cp||''),fastMove:'',charge1:'',charge2:'',note:'',media:[],created:now}; if(vmCat==='sel') e.cat='sel'; boxList.push(e); a++; }
+    if(d&&x.dup==='up'){ d.name=x.name; d.cp=String(x.cp||d.cp||''); if(vmCat==='sel') d.cat='sel'; else delete d.cat; if(pid[i]){ old.push(d.photo); d.photo=pid[i]; } u++; }
+    else{ const e={id:'b_'+now+'_v'+i,name:x.name,shadow:x.shadow,iv:[...x.iv],cp:String(x.cp||''),fastMove:'',charge1:'',charge2:'',note:'',media:[],created:now}; if(vmCat==='sel') e.cat='sel'; if(pid[i]) e.photo=pid[i]; boxList.push(e); a++; }
   });
-  if(!await saveBox()){ boxList=JSON.parse(back); vmMsg('保存できませんでした。読み取り結果は残しています'); return; }   // 読み取り結果は消さない
-  const done=new Set(jobs.map(q=>q[0])); bxCatView=vmCat; done.forEach(x=>URL.revokeObjectURL(x.url)); vmItems=vmItems.filter(x=>!done.has(x));
+  if(!await saveBox()){ boxList=JSON.parse(back); pid.forEach(phDrop); vmMsg('保存できませんでした。読み取り結果は残しています'); return; }   // 読み取り結果は消さない
+  old.forEach(phDrop); const done=new Set(jobs.map(q=>q[0])); bxCatView=vmCat; done.forEach(x=>URL.revokeObjectURL(x.url)); vmItems=vmItems.filter(x=>!done.has(x));
   show(); renderBox(); renderBoxQuickChips(); scheduleLeadAuto();
   const msg=`「${vmCat==='sel'?'厳選中':'対戦用'}」に`+[a?`${a}匹を追加`:'',u?`${u}匹を更新`:''].filter(Boolean).join('、')+'しました'+(left.length?`。残り${left.length}匹は確認が必要です`:'');
   vmMsg(msg); toast(msg,'ok',left.length?'':'見る',()=>document.getElementById('bx-view').scrollIntoView({block:'start',behavior:'smooth'}));
+  } finally{ vmSave.on=false; }
 }
 (function(){
   document.body.insertAdjacentHTML('beforeend',`<datalist id="vm-names">${Object.keys(BOX_SP).map(n=>`<option value="${vmAttr(n)}">`).join('')}</datalist>`);
@@ -4227,7 +4246,7 @@ function drawHudChart(points){
   }
   const d=cur-prev;
   const hud=`<div class="hud hud-tiles">
-    <div class="hud-cell"><span class="hud-k">いま</span><span class="hud-v" style="color:${RANKS[tierKey].color}">${cur}</span></div>
+    <div class="hud-cell"><span class="hud-k">現在</span><span class="hud-v" style="color:${RANKS[tierKey].color}">${cur}</span></div>
     <div class="hud-cell"><span class="hud-k">前回比</span><span class="hud-v ${d>=0?'up':'down'}"><i class="hud-ar">${d>=0?'▲':'▼'}</i>${d>=0?'+':''}${d}</span></div>
     <div class="hud-cell"><span class="hud-k">最高</span><span class="hud-v">${peak}</span></div>
     <div class="hud-cell"><span class="hud-k">目標</span><span class="hud-v"><input id="goal-input" type="text" inputmode="numeric" value="${goal}" aria-label="目標レート"></span></div>
@@ -4407,7 +4426,7 @@ function drawPhotoChart(points){
   }
   const d=cur-prev;
   const hud=`<div class="hud hud-tiles rpg photo">
-    <div class="hud-cell"><span class="hud-k">いま</span><span class="hud-v" style="color:${RANKS[tierKey].color}">${cur}</span></div>
+    <div class="hud-cell"><span class="hud-k">現在</span><span class="hud-v" style="color:${RANKS[tierKey].color}">${cur}</span></div>
     <div class="hud-cell"><span class="hud-k">前回比</span><span class="hud-v ${d>=0?'up':'down'}"><i class="hud-ar">${d>=0?'▲':'▼'}</i>${d>=0?'+':''}${d}</span></div>
     <div class="hud-cell"><span class="hud-k">最高</span><span class="hud-v">${peak}</span></div>
     <div class="hud-cell"><span class="hud-k">目標</span><span class="hud-v"><input id="goal-input" type="text" inputmode="numeric" value="${goal}" aria-label="目標レート"></span></div>
@@ -4622,52 +4641,15 @@ function renderUsageTable(){
   });
 }
 
-function renderStatsHud(){
-  const filtered=filteredBattles();
-  const hud=document.getElementById('stats-hud');
-
-  // 連勝・連敗（現在の絞り込み内、新しい順）
-  let streak=0,streakType=null;
-  for(const b of filtered){
-    if(b.result==='draw') break;
-    if(streakType===null){ streakType=b.result; streak=1; }
-    else if(b.result===streakType){ streak++; }
-    else break;
-  }
-  const streakLabel=streak===0?'—':`${streak}連${streakType==='win'?'勝':'敗'}`;
-
-  // 自己ベスト連勝（絞り込み内、時系列順に走査）
-  const chrono=[...filtered].sort((a,b2)=>a.id-b2.id);
-  let best=0,cur=0;
-  chrono.forEach(b=>{
-    if(b.result==='win'){ cur++; best=Math.max(best,cur); } else { cur=0; }
-  });
-
-  // レート変動の平均（連続する記録間の差分）
-  const rated=chrono.filter(b=>b.rating!=null);
-  let upSum=0,upN=0,downSum=0,downN=0;
-  for(let i=1;i<rated.length;i++){
-    const diff=rated[i].rating-rated[i-1].rating;
-    if(diff>0){upSum+=diff;upN++;}
-    else if(diff<0){downSum+=diff;downN++;}
-  }
-  const avgUp=upN?Math.round(upSum/upN):null;
-  const avgDown=downN?Math.round(downSum/downN):null;
-
-  const distinctParties=new Set(filtered.map(b=>[...(b.my||[]).map(p=>typeof p==='string'?p:p.name)].sort().join('・')).filter(k=>k)).size;
-  const distinctOpponents=new Set(filtered.flatMap(b=>(b.op||[]).map(p=>typeof p==='string'?p:p.name))).size;
-
-  hud.innerHTML=`
-    <div class="orb"><div class="label">現在の連勝/連敗</div><div class="value">${streakLabel}</div></div>
-    <div class="orb"><div class="label">自己ベスト連勝</div><div class="value">${best?best+'連勝':'—'}</div></div>
-    <div class="orb"><div class="label">使用パーティ数</div><div class="value">${distinctParties}</div></div>
-    <div class="orb"><div class="label">対戦した相手の数</div><div class="value">${distinctOpponents}</div></div>
-  `;
+/* 連勝・連敗（いま続いているもの）と最高連勝。引き分けで途切れる */
+function streakInfo(list){
+  const c=[...list].sort((a,b)=>a.id-b.id); let best=0,cur=0,n=0,t=null;
+  c.forEach(b=>{ if(b.result==='win') best=Math.max(best,++cur); else cur=0; });
+  for(let i=c.length-1;i>=0;i--){ const q=c[i].result; if(q==='draw'||(t&&q!==t)) break; t=q; n++; }
+  return {now:n?`${n}連${t==='win'?'勝':'敗'}`:'—',best:best?best+'連勝':'—'};
 }
-
 function renderStatsTab(){
   populatePartyFilter();
-  renderStatsHud();
   renderPartyTable();
   renderUsageTable();
   renderMemoReview();
@@ -5038,10 +5020,13 @@ function render(){
   const leadKnown=seasonBattles.filter(b=>b.lead);
   const leadWins=leadKnown.filter(b=>b.lead==='win').length;
   const leadRate=leadKnown.length?Math.round(leadWins/leadKnown.length*100):null;
+  const stk=streakInfo(seasonBattles);
   hud.innerHTML=`
     <div class="sum-i"><div class="k">総合勝率</div><div class="v">${rate}%</div></div>
     <div class="sum-i"><div class="k">対戦数</div><div class="v">${total}</div></div>
     <div class="sum-i"><div class="k">だし勝ち率</div><div class="v">${leadRate!=null?leadRate+'%':'—'}</div></div>
+    <div class="sum-i"><div class="k">現在の連勝・連敗</div><div class="v">${stk.now}</div></div>
+    <div class="sum-i"><div class="k">最高連勝</div><div class="v">${stk.best}</div></div>
     ${leagueStats.filter(x=>x.count).map(x=>`<div class="sum-i"><div class="k"><span class="sum-dot" style="background:${x.l.color}"></span>${esc(x.l.name)} ${x.count}戦</div><div class="v" style="color:${x.l.color}">${x.r}%</div></div>`).join('')}
   `;
 
