@@ -1139,6 +1139,34 @@ html[data-skin="neon"] .season-inline{background:rgba(4,12,28,.82);border:1px so
 .sum-i .v{white-space:nowrap;}
 .box-top{display:flex;gap:12px;align-items:flex-start;} .box-tx{flex:1;min-width:0;} .box-ph{flex:0 0 84px;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;} .box-ph img{width:100%;height:100%;object-fit:cover;display:block;}
 .box-ph i{width:42px;height:42px;border-radius:50%;opacity:.5;border:2px solid #cfe0f5;background:radial-gradient(circle,#cfe0f5 0 5px,#0b1626 5px 8px,transparent 8px),linear-gradient(#ff3b50 0 46%,#0b1626 46% 54%,#cfe0f5 54%);}
+/* ---- おすすめパーティ ---- */
+.tabbar button[data-tab="rec"]{white-space:nowrap;}
+@media (max-width:560px){.tabbar,html.ds .tabbar{grid-template-columns:repeat(6,1fr)!important;gap:3px!important;}.tabbar button,html.ds .tabbar button{font-size:12px!important;padding-left:0!important;padding-right:0!important;letter-spacing:-.02em!important;}}
+.rp-src{font-size:12.5px;line-height:1.6;color:var(--muted);margin:-6px 0 12px;}
+.rp-src a,.rp-go{color:var(--master);}
+.rp-ban{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;margin-bottom:10px;font-size:13px;line-height:1.55;cursor:pointer;}
+.rp-ban input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--master);}
+.rp-ban small{display:block;color:var(--muted);font-size:12px;}
+.rp-sum{font-size:13px;margin:4px 0 0;}
+.rp-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.rp-top b{font-size:16px;}
+.rp-kind{font-size:12px;color:var(--muted);}
+.rp-st{margin-left:auto;font-size:12px;font-weight:800;padding:3px 10px;border-radius:99px;background:rgba(128,140,170,.22);color:var(--text);}
+.rp-st.ok{background:rgba(62,217,138,.22);color:var(--win);}
+.rp-st.alt{background:rgba(242,199,68,.2);color:#f2c744;}
+.rp-slot{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 8px;padding:9px 0;border-top:1px solid var(--line);align-items:baseline;}
+.rp-role{font-size:12px;color:var(--muted);font-weight:700;}
+.rp-n{font-size:15px;font-weight:800;}
+.rp-n.ban{text-decoration:line-through;opacity:.6;}
+.rp-own{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;}
+.rp-own.y{color:var(--win);}.rp-own.p{color:#f2c744;}
+.rp-mv,.rp-alt{grid-column:2/-1;font-size:12px;color:var(--muted);line-height:1.6;}
+.rp-alt span{white-space:nowrap;}
+.rp-alt .y{color:var(--win);font-weight:700;}.rp-alt .p{color:#f2c744;font-weight:700;}
+.rp-info{border-top:1px solid var(--line);padding-top:9px;font-size:13px;line-height:1.65;}
+.rp-info i{font-style:normal;color:var(--loss);font-weight:700;margin-right:8px;}
+.rp-info s{opacity:.6;}
+.rp-go{display:inline-block;margin-top:6px;padding:6px 0;font-size:13px;font-weight:700;}
 </style>
 </head>
 <body>
@@ -1152,6 +1180,7 @@ html[data-skin="neon"] .season-inline{background:rgba(4,12,28,.82);border:1px so
     <button data-tab="stats" data-active="false"><span class="tl">成績・分析</span><span class="ts">成績</span></button>
     <button data-tab="box" data-active="false"><span class="tl">マイボックス</span><span class="ts">ボックス</span></button>
     <button data-tab="rosters" data-active="false"><span class="tl">パーティー登録</span><span class="ts">パーティ</span></button>
+    <button data-tab="rec" data-active="false"><span class="tl">おすすめパーティ</span><span class="ts">おすすめ</span></button>
   </div>
 
   <div id="tab-log">
@@ -1607,6 +1636,17 @@ html[data-skin="neon"] .season-inline{background:rgba(4,12,28,.82);border:1px so
         <button type="button" class="tool-link" id="nr-roster-cancel" style="flex:0 0 auto;display:none;">編集をキャンセル</button>
       </div>
     </div>
+  </div>
+
+  <div id="tab-rec" style="display:none;">
+    <div class="card">
+      <h2>おすすめパーティ</h2>
+      <div class="rp-src" id="rp-src"></div>
+      <label class="rp-ban"><input type="checkbox" id="rp-ban"><span>ウッウ・ミミッキュを使用禁止として扱う<small>12/29の動画時点では不具合で使用禁止。ゲーム内で使えるようになったら外してください</small></span></label>
+      <div class="vm-seg" id="rp-sort"><button type="button" data-s="own">組める順</button><button type="button" data-s="no">動画の順</button></div>
+      <div class="rp-sum" id="rp-sum" aria-live="polite"></div>
+    </div>
+    <div id="rp-list"></div>
   </div>
 
   <div id="tab-meta" style="display:none;">
@@ -2375,6 +2415,8 @@ document.getElementById('tabbar').addEventListener('click',e=>{
   if(tab==='stats'){ try{ render(); }catch(e){} }
   document.getElementById('tab-meta').style.display=tab==='meta'?'':'none';
   if(tab==='meta') renderMeta();
+  document.getElementById('tab-rec').style.display=tab==='rec'?'':'none';
+  if(tab==='rec') renderRec();
 });
 
 document.getElementById('f-league').addEventListener('click',async e=>{
@@ -5076,6 +5118,72 @@ function render(){
   `;
   }).join('');
 }
+
+/* ===== おすすめパーティ（動画の要点を自分の言葉で整理したもの）=====
+   枠＝[名前(先頭S:はシャドウ), 技, 代わり]。動画を足すときは REC_SETS に1つ追加する */
+const REC_SETS=[{
+  title:'メガスーパーリーグ おすすめパーティ10選 #3', ch:'タッちゃんねる ポケGOPvP', date:'2026/12/29', season:'S29', vid:'2AAOlsCjZm8', cap:1500,
+  list:[
+    {no:1,t:59,kind:'バランス',s:[['メルメタル','でんきショック／ダブルパンツァー・ばくれつパンチ','デカヌチャン,ドドゲザン'],['メガヤミラミ','シャドークロー／ドレインパンチ・パワージェム（＋ナイトヘッド+）','S:ヌオー,ミミッキュ'],['ウッウ','つつく／なみのり・そらをとぶ','チルタリス,ブルンゲル']],weak:['デンヂムシ','ホルード'],tip:'初手にデンヂムシが来たらメルメタルで押し切り、裏のウッウを通す。チルタリスを入れるとフェアリーを釣るギミック型になる。'},
+    {no:2,t:198,kind:'バランス',s:[['ピクシー','ようせいのかぜ／マジカルフレイム・ムーンフォース','フラージェス,S:Aキュウコン'],['S:ヌオー','マッドショット／アクアテール・ストーンエッジ','ノコッチ,ミミロップ'],['ドオー','どくばり／ストーンエッジ・じしん','S:ガラガラ,ホルード']],weak:['ウッウ','ヌオー'],tip:'ウッウが使用禁止の間は苦手が1匹減る。その場合、ピクシーはムーンフォースをコメットパンチに替える手もある。'},
+    {no:3,t:340,kind:'バランス',s:[['S:ユキメノコ','こなゆき／トリプルアクセル・シャドーボール','S:Aキュウコン'],['ドヒドイデ','かみつく／しおみず・ヘドロウェーブ','S:ヌオー,カメックス'],['ホルード','マッドショット／あなをほる・はかいこうせん','S:ガラガラ,ドオー']],weak:['ブルンゲル','アーマーガア'],tip:'ドヒドイデはメルメタルに備えてかみつく。ラス1をドオーにすると地面を釣るギミック型になる。'},
+    {no:4,t:465,kind:'バランス',s:[['ウッウ','つつく／ダイビング・そらをとぶ','チルタリス,マンタイン'],['S:ヌオー','マッドショット／アクアテール・ストーンエッジ','ノコッチ,S:ガチグマ'],['S:キュウコン','ひのこ／ウェザーボール・エナジーボール','ドオー,ラウドボーン']],weak:['サザンドラ','ウッウ'],tip:'相手の地面・炎に強い。初手をチルタリスかマンタインに替えると、ドラゴンへの弱さがやわらぐ。'},
+    {no:5,t:586,kind:'対面（XAB）',s:[['S:サザンドラ','りゅうのいぶき／ぶんまわす・そらをとぶ','アクジキング,メガヤミラミ',1],['ウッウ','つつく／ダイビング・そらをとぶ','ドヒドイデ,アーマーガア'],['S:キュウコン','ひのこ／エナジーボール・ウェザーボール','ドオー,ラウドボーン']],weak:['ミミロップ','カイリキー'],tip:'サザンドラはシャドウが前提で、通常なら使わない方がよい。ミミロップにはできればキュウコンを当てる。'},
+    {no:6,t:684,kind:'バランス',s:[['S:ガラガラ','どろかけ／ホネこんぼう・いわなだれ','S:ヌオー,ホルード'],['ミミロップ','けたぐり／かみなりパンチ・トリプルアクセル','ノコッチ,ドヒドイデ'],['デンヂムシ','ボルトチェンジ／ほうでん・シザークロス','ドオー,メルメタル']],weak:['チルタリス','ユキメノコ'],tip:'メルメタルに困っている人向き。初手チルタリスにはガラガラのいわなだれでシールドを使わせ、裏のデンヂムシにつなぐ。'},
+    {no:7,t:810,kind:'バランス',s:[['ミミロップ','けたぐり／かみなりパンチ・トリプルアクセル','ノコッチ,ヤルキモノ'],['ドヒドイデ','かみつく／しおみず・ヘドロウェーブ','S:ヌオー,カメックス'],['S:キュウコン','ひのこ／エナジーボール・ウェザーボール','ラウドボーン,S:ファイアロー']],weak:['コノヨザル','ガラガラ'],tip:'デンヂムシが多いなら、ミミロップをほのおのパンチにする手もある。裏の地面に弱いので、ガラガラにシールド差を付けさせない。'},
+    {no:8,t:925,kind:'バランス',s:[['S:Gマタドガス','ようせいのかぜ／ぶんまわす・ヘドロこうげき','デカヌチャン'],['S:ヌオー','マッドショット／アクアテール・ストーンエッジ','カメックス,オニシズクモ'],['チルタリス','りゅうのいぶき／ムーンフォース・かえんほうしゃ','ブルンゲル,ウッウ']],weak:['ドヒドイデ','ドオー'],tip:'ぶんまわすはユキメノコ対策。オーバーヒートで使うなら、マタドガスは通常の方がよい。'},
+    {no:9,t:1051,kind:'バランス',s:[['S:キュウコン','ひのこ／エナジーボール・ウェザーボール','ラウドボーン,ヒノヤコマ,ファイアロー'],['ミミロップ','けたぐり／かみなりパンチ・トリプルアクセル','ユレイドル,メガヤミラミ'],['ピクシー','ようせいのかぜ／マジカルフレイム・ムーンフォース','フラージェス,ワタッコ']],weak:['ドヒドイデ','ドオー'],tip:'裏のドヒドイデはミミロップで対処。初手で当たったらキュウコンで押し、ピクシーの全抜きを狙う。'},
+    {no:10,t:1143,kind:'役割集中（ABA）',s:[['ミミッキュ','シャドークロー／かげうち・じゃれつく','Gサニーゴ'],['ピクシー','ようせいのかぜ／マジカルフレイム・ムーンフォース','フラージェス,Aキュウコン'],['S:ガラガラ','どろかけ／ホネこんぼう・いわなだれ','ホルード,ドオー']],weak:['ウッウ','ヌオー'],tip:'ミミッキュで相手の鋼を消耗させ、ピクシーを通す。Gサニーゴに替えると、初手で有利を取るXAB寄りの戦い方に変わる。'}
+  ]
+}];
+const REC_BAN=['ウッウ','ミミッキュ'];
+let recBan=true, recSort='own';
+try{ recBan=localStorage.getItem('gbl-rec-ban')!=='0'; recSort=localStorage.getItem('gbl-rec-sort')==='no'?'no':'own'; }catch(e){}
+function recMon(t){ const sh=t.startsWith('S:'); return {n:sh?t.slice(2):t,sh}; }
+function recLabel(m){ return `${m.sh?'<span class="shadow-tag">S</span>':''}${esc(m.n)}`; }
+/* 手持ち判定：y=そのまま使える / p=条件つき / 空=なし。strict はシャドウ必須 */
+function recOwn(m,cap,strict){
+  const mega=/^メガ/.test(m.n)&&!boxList.some(e=>e.name===m.n), nm=mega?m.n.replace(/^メガ/,''):m.n;
+  const c=boxList.filter(e=>e.name===nm&&!(mega&&e.shadow));
+  if(!c.length) return {k:'',t:'なし'};
+  const fit=c.filter(e=>{ const v=parseInt(e.cp,10); return !v||v<=cap; });
+  if(!fit.length) return {k:'',t:`CP${cap}超のみ`};
+  const same=mega?fit:fit.filter(e=>!!e.shadow===m.sh);
+  if(!same.length) return strict?{k:'',t:'シャドウなし'}:{k:'p',t:m.sh?'通常のみ':'シャドウのみ'};
+  if(!same.some(e=>e.cat!=='sel')) return {k:'p',t:'厳選中'};
+  return mega?{k:'y',t:`${nm}あり`}:{k:'y',t:'あり'};
+}
+/* 3枠を重複なしで埋められるか。0=そのまま 1=代わり・条件つきで可 2以上=足りない数+1 */
+function recJudge(p,cap){
+  const opts=p.s.map(([t,,alt,strict])=>[t,...alt.split(',')].map((x,i)=>({m:recMon(x),main:i===0,strict:i===0&&!!strict})).filter(o=>!(recBan&&REC_BAN.includes(o.m.n)))
+    .map(o=>Object.assign(o,{own:recOwn(o.m,cap,o.strict)})).filter(o=>o.own.k));
+  let best={fill:-1,sub:9};
+  (function go(i,used,fill,sub){
+    if(i===3){ if(fill>best.fill||(fill===best.fill&&sub<best.sub)) best={fill,sub}; return; }
+    go(i+1,used,fill,sub);
+    opts[i].forEach(o=>{ if(!used.includes(o.m.n)) go(i+1,[...used,o.m.n],fill+1,sub+(o.main&&o.own.k==='y'?0:1)); });
+  })(0,[],0,0);
+  return best.fill===3?(best.sub?1:0):4-best.fill;
+}
+function renderRec(){
+  const set=REC_SETS[0], url=t=>`https://www.youtube.com/watch?v=${set.vid}${t?`&t=${t}s`:''}`;
+  document.getElementById('rp-ban').checked=recBan;
+  document.querySelectorAll('#rp-sort button').forEach(b=>b.dataset.active=String(b.dataset.s===recSort));
+  document.getElementById('rp-src').innerHTML=`メガスーパーリーグ（CP〜${set.cap}）・${set.season}<br>出典：<a href="${url()}" target="_blank" rel="noopener">${esc(set.title)}</a>（${esc(set.ch)}、${set.date}）の要点`;
+  let rows=set.list.map(p=>({p,j:recJudge(p,set.cap)}));
+  const n0=rows.filter(r=>r.j===0).length, n1=rows.filter(r=>r.j===1).length;
+  document.getElementById('rp-sum').textContent=boxList.length?`マイボックスで そのまま組める ${n0}・代わりを使えば組める ${n1}（全${rows.length}）`:'マイボックスに登録すると、組めるパーティが分かります';
+  if(recSort==='own') rows.sort((a,b)=>a.j-b.j||a.p.no-b.p.no);
+  document.getElementById('rp-list').innerHTML=rows.map(({p,j})=>`<div class="card rp-card" data-no="${p.no}">
+    <div class="rp-top"><b>パーティ${p.no}</b><span class="rp-kind">${p.kind}</span><span class="rp-st ${j===0?'ok':j===1?'alt':''}">${j===0?'そのまま組める':j===1?'代わりを使えば組める':`あと${j-1}体`}</span></div>
+    ${p.s.map(([t,mv,alt,strict],i)=>{ const m=recMon(t), ban=recBan&&REC_BAN.includes(m.n), o=recOwn(m,set.cap,strict);
+      return `<div class="rp-slot"><span class="rp-role">${['初手','引き先','ラス1'][i]}</span><span class="rp-n${ban?' ban':''}">${recLabel(m)}</span><span class="rp-own ${ban?'':o.k}">${ban?'使用禁止':o.t}</span>
+      <div class="rp-mv">${mv}</div><div class="rp-alt">代わり：${alt.split(',').map(a=>{ const x=recMon(a), b=recBan&&REC_BAN.includes(x.n), w=recOwn(x,set.cap); return `<span class="${b?'':w.k}">${recLabel(x)}${b?'（使用禁止）':w.k?`（${w.t}）`:''}</span>`; }).join('、')}</div></div>`; }).join('')}
+    <div class="rp-info"><i>苦手</i>${p.weak.map(w=>recBan&&REC_BAN.includes(w)?`<s>${w}</s>`:w).join('、')}<br>${p.tip}<br><a class="rp-go" href="${url(p.t)}" target="_blank" rel="noopener">動画の解説を見る（${Math.floor(p.t/60)}:${String(p.t%60).padStart(2,'0')}）</a></div>
+  </div>`).join('');
+}
+document.getElementById('rp-ban').addEventListener('change',e=>{ recBan=e.target.checked; try{ localStorage.setItem('gbl-rec-ban',recBan?'1':'0'); }catch(err){} renderRec(); });
+document.getElementById('rp-sort').addEventListener('click',e=>{ const b=e.target.closest('[data-s]'); if(!b) return; recSort=b.dataset.s; try{ localStorage.setItem('gbl-rec-sort',recSort); }catch(err){} renderRec(); });
 
 async function init(){
   await loadLeagues();
